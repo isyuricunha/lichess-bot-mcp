@@ -197,3 +197,50 @@ test("combined move and wait returns opponent reply with only one POST", async (
     a.close();
   }
 });
+
+test("read reconnect reconstructs authoritative ply after stream disconnect", async () => {
+  let calls = 0;
+  const full = {
+    type: "gameFull",
+    id: "abcdefgh",
+    variant: { key: "standard" },
+    initialFen: "startpos",
+    white: { id: "bot" },
+    black: { id: "other" },
+    state: { moves: "", status: "started", wtime: 900000, btime: 900000 },
+  };
+  const a = new Lichess("fake", async (url, opts) => {
+    if (url.endsWith("/api/account")) return json({ id: "bot", title: "BOT" });
+    if (url.includes("/stream/")) {
+      calls++;
+      const n = calls;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(
+              new TextEncoder().encode(
+                JSON.stringify({
+                  ...full,
+                  state: { ...full.state, moves: n === 1 ? "" : "e2e4 e7e5" },
+                }) + "\n",
+              ),
+            );
+            if (n === 1) c.close();
+            else opts.signal.addEventListener("abort", () => c.close());
+          },
+        }),
+      );
+    }
+    throw Error("unexpected");
+  });
+  try {
+    assert.equal((await a.state("abcdefgh")).ply, 0);
+    await new Promise((r) => setTimeout(r, 100));
+    const p = await a.state("abcdefgh");
+    assert.equal(p.ply, 2);
+    assert.equal(p.my_turn, true);
+    assert.equal(calls, 2);
+  } finally {
+    a.close();
+  }
+});

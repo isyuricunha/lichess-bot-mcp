@@ -37,6 +37,10 @@ export function position(full, state, account) {
     status: state.status,
     winner: ["white", "black"].includes(state.winner) ? state.winner : null,
     clocks_ms: { white: state.wtime, black: state.btime },
+    increments_ms: {
+      white: state.winc ?? full.clock?.increment ?? null,
+      black: state.binc ?? full.clock?.increment ?? null,
+    },
     my_turn: active && color === turn,
     legal_moves:
       active && color === turn

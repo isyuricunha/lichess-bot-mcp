@@ -11,9 +11,16 @@ const moveSchema = game.extend({
   move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
   expected_ply: z.number().int().min(0).max(2000),
 });
+const metadataText = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:/+-]*$/)
+  .optional();
+const count = z.number().int().min(0).max(100000).optional();
 const yes = z.literal(true).describe("Explicitly confirm this action");
 export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
-  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.2.0" });
+  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.3.0" });
   const add = (name, description, schema, fn, readOnly = true) =>
     server.registerTool(
       name,
@@ -106,7 +113,7 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
   );
   add(
     "get_game_state",
-    "Get current FEN, pieces by square, material, attacked own pieces, legal UCI/SAN moves, ply and clock snapshot. Compact omits full move history and ASCII; full includes them. Attacks are geometric, not necessarily legal captures.",
+    "Get current FEN, pieces by square, material, attacked own pieces, legal UCI/SAN moves, ply and clock estimate and think budget. Compact omits full move history and ASCII; full includes them. Attacks are geometric, not necessarily legal captures.",
     game.extend({ detail }),
     async (a) => present(await api.state(a.game_id), a.detail),
   );
@@ -155,6 +162,22 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
     "List recent completed games and results.",
     z.object({ limit }),
     (a) => api.history(a.limit),
+  );
+  add(
+    "record_game_result",
+    "Persist a verified completed game locally, once per game ID. Optional model metadata and counts are client-reported; omit unknown values. No active games or arbitrary file paths.",
+    game.extend({
+      model: metadataText,
+      provider: metadataText,
+      reasoning: metadataText,
+      mixed_model: z.boolean().optional(),
+      illegal_attempts: count,
+      preview_calls: count,
+      move_calls: count,
+      confirm: yes,
+    }),
+    (a) => api.recordResult(a.game_id, a),
+    false,
   );
   server.server.onclose = () => api.close();
   return server;

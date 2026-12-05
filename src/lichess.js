@@ -1,4 +1,5 @@
 import { position, validateMove } from "./game.js";
+import { saveResult, buildResult } from "./results.js";
 const BASE = "https://lichess.org";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeId = (x) =>
@@ -68,7 +69,7 @@ export class Lichess {
         redirect: "error",
         headers: {
           Authorization: "Bearer " + this.#token,
-          "User-Agent": "lichess-bot-mcp/0.2.0",
+          "User-Agent": "lichess-bot-mcp/0.3.0",
           Accept: accept,
         },
         ...(form ? { body: new URLSearchParams(form) } : {}),
@@ -300,10 +301,24 @@ export class Lichess {
             if (e.id !== id) throw Error("Game mismatch");
             stream.full = e;
             stream.pos = position(e, e.state, account);
-          } else if (e.type === "gameState" && stream.full)
-            stream.pos = position(stream.full, e, account);
-          else continue;
-          stream.updated = Date.now();
+          } else if (e.type === "gameState" && stream.full) {
+            const next = position(stream.full, e, account);
+            if (
+              next.ply < stream.pos.ply ||
+              next.moves.slice(0, stream.pos.ply).join(" ") !==
+                stream.pos.moves.join(" ")
+            )
+              throw Error("Regressive game stream");
+            if (
+              next.ply === stream.pos.ply &&
+              next.status === stream.pos.status &&
+              JSON.stringify(next.clocks_ms) ===
+                JSON.stringify(stream.pos.clocks_ms)
+            )
+              continue;
+            stream.pos = next;
+          } else continue;
+          stream.updated = performance.now();
           clearTimeout(timer);
         }
       } catch (e) {
@@ -337,7 +352,7 @@ export class Lichess {
     return {
       ...s.pos,
       stream_live: s.live,
-      snapshot_age_ms: Date.now() - s.updated,
+      snapshot_age_ms: Math.max(0, Math.floor(performance.now() - s.updated)),
     };
   }
   async wait(id, seconds) {
@@ -402,6 +417,13 @@ export class Lichess {
       throw new ApiError("Game not active");
     await this.json("/api/bot/game/" + id + "/resign", { method: "POST" });
     return { ok: true };
+  }
+  async recordResult(id, metadata) {
+    const account = (await this.profile()).id;
+    const game = await this.json(
+      "/game/export/" + id + "?clocks=false&evals=false&opening=false",
+    );
+    return saveResult(buildResult(game, id, account, metadata));
   }
   async history(limit) {
     const p = await this.profile();

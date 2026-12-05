@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { clockContext } from "./clock.js";
 
 const names = { p: "P", n: "N", b: "B", r: "R", q: "Q", k: "K" };
 const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -43,7 +44,10 @@ export function describeBoard(board, color) {
 
 export function present(pos, detail = "compact") {
   const { moves, board, ...rest } = pos;
-  const context = describeBoard(new Chess(pos.fen), pos.color);
+  const context = {
+    ...describeBoard(new Chess(pos.fen), pos.color),
+    timing: clockContext(pos),
+  };
   if (detail === "full") return { ...pos, ...context };
   return { ...rest, recent_moves: moves.slice(-4), ...context };
 }
@@ -63,6 +67,7 @@ export function preview(pos, move, ply) {
   return {
     game_id: pos.game_id,
     expected_ply: ply,
+    timing: clockContext(pos),
     move: uci(played),
     san: played.san,
     fen: board.fen(),

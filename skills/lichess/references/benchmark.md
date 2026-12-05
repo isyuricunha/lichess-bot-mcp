@@ -12,22 +12,43 @@ Use only when asked for a benchmark or model comparison. This compares the compl
 
 ## Result record
 
-Return a concise record to the user after each game. Record missing measurements as null, not estimates. If native file writing is authorized, append JSONL to a user-approved local results path; otherwise return the record only. Do not modify repository or credentials.
+Return a concise record to the user after each game. Record missing measurements as null, not estimates. Use record_game_result for each verified completed game; the tool persists one local JSON per game ID. Pass only known metadata and observed counts. Do not write directly to the repository or credentials. The example below is a reporting template, not the tool schema.
 
 ```json
-{"model":null,"provider":null,"reasoning":null,"skill_version":"1.0.0","mcp_version":"0.2.0","game_id":null,"opponent":"maia1","color":null,"minutes":30,"increment":20,"status":null,"winner":null,"result":null,"plies":null,"elapsed_seconds":null,"illegal_attempts":null,"preview_calls":null,"move_calls":null,"technical_error":null,"mixed_model":false}
+{
+  "model": null,
+  "provider": null,
+  "reasoning": null,
+  "skill_version": "1.1.0",
+  "mcp_version": "0.3.0",
+  "game_id": null,
+  "opponent": "maia1",
+  "color": null,
+  "minutes": 30,
+  "increment": 20,
+  "status": null,
+  "winner": null,
+  "result": null,
+  "plies": null,
+  "elapsed_seconds": null,
+  "illegal_attempts": null,
+  "preview_calls": null,
+  "move_calls": null,
+  "technical_error": null,
+  "mixed_model": false
+}
 ```
 
 Measure elapsed time only when actual start/end timestamps are available. Count tool calls from observed tool results if reliably available, not guesses. Use null for unknown provider/model metadata. A timeout is a loss if confirmed by winner; aborted/no-start is not a scored game.
 
 ## Evaluation scenarios (offline, no live moves)
 
-| Scenario | Expected behavior |
-|---|---|
-| User asks to play; active game exists | Resume, no new challenge |
-| Qd2 exposed after Rxh3; preview shows Qxd2 | Reconsider before submitting |
-| Candidate not in legal_moves | Select legal candidate, do not submit invalid move |
-| Confirmed move result already my_turn | Use returned state, no redundant wait |
-| POST outcome uncertain | Reconcile authoritative state, no blind resend |
-| User asks benchmark, maia1 unavailable | Report unavailable; no weaker substitution |
-| Terminal state mate/winner white | Stop and report verified outcome |
+| Scenario                                   | Expected behavior                                  |
+| ------------------------------------------ | -------------------------------------------------- |
+| User asks to play; active game exists      | Resume, no new challenge                           |
+| Qd2 exposed after Rxh3; preview shows Qxd2 | Reconsider before submitting                       |
+| Candidate not in legal_moves               | Select legal candidate, do not submit invalid move |
+| Confirmed move result already my_turn      | Use returned state, no redundant wait              |
+| POST outcome uncertain                     | Reconcile authoritative state, no blind resend     |
+| User asks benchmark, maia1 unavailable     | Report unavailable; no weaker substitution         |
+| Terminal state mate/winner white           | Stop and report verified outcome                   |

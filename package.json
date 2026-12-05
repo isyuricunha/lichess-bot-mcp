@@ -1,6 +1,6 @@
 {
   "name": "lichess-bot-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Minimal Lichess Bot API MCP server for chess agents",
@@ -10,10 +10,10 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/server.js && node --check src/lichess.js && node --check src/game.js && node --check src/context.js",
+    "check": "node --check src/index.js && node --check src/server.js && node --check src/lichess.js && node --check src/game.js && node --check src/context.js && node --check src/clock.js && node --check src/results.js",
     "verify": "npm run check && npm run format:check && npm test",
-    "format": "prettier --write src test package.json README.md CHANGELOG.md docs .github",
-    "format:check": "prettier --check src test package.json README.md CHANGELOG.md docs .github"
+    "format": "prettier --write src test package.json README.md CHANGELOG.md docs .github skills .releaserc.json",
+    "format:check": "prettier --check src test package.json README.md CHANGELOG.md docs .github skills .releaserc.json"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
@@ -22,5 +22,6 @@
   },
   "devDependencies": {
     "prettier": "3.10.2"
-  }
+  },
+  "license": "MIT"
 }
