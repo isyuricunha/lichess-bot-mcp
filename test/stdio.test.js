@@ -43,6 +43,14 @@ test(
       );
       const list = await call("tools/list");
       assert.equal(list.result.tools.length, 14);
+      for (const name of ["make_move", "preview_move"]) {
+        const tool = list.result.tools.find((t) => t.name === name);
+        assert.match(
+          tool.inputSchema.properties.expected_ply.description,
+          /Do not increment/,
+        );
+        assert.match(tool.description, /unchanged/);
+      }
       const res = await call("tools/call", {
         name: "get_profile",
         arguments: {},

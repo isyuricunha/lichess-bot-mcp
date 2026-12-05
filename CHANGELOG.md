@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Clarify the current-ply contract in tool schemas, documentation and Hermes skill.
+- Report supplied and current ply on rejected stale moves; share validation between preview and submission.
+- Cover opening off-by-one errors and ensure rejected moves never reach the API.
+
 ## 0.3.0
 
 - Add estimated clock countdown and advisory per-turn thinking budget.

@@ -62,7 +62,10 @@ test("real Ella game: Rxh3 opens queen capture Qxd2", () => {
 test("reject invalid or stale previews without altering position", () => {
   const p = make("");
   assert.throws(() => preview(p, "e2e5", 0), /Illegal/);
-  assert.throws(() => preview(p, "e2e4", 1), /Stale/);
+  assert.throws(
+    () => preview(p, "e2e4", 1),
+    /received expected_ply=1, current ply=0/,
+  );
   assert.throws(() => preview(make("e2e4"), "e7e5", 1), /Not your turn/);
 });
 test("en passant capture reports actual captured square", () => {

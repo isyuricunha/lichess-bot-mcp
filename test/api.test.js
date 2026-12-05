@@ -107,6 +107,10 @@ test("stream move validation and confirmation without live requests", async () =
     const p = await a.state("abcdefgh");
     assert.equal(p.ply, 0);
     await assert.rejects(a.move("abcdefgh", "e2e5", 0), /Illegal/);
+    await assert.rejects(
+      a.move("abcdefgh", "e2e4", 1),
+      /received expected_ply=1, current ply=0/,
+    );
     assert.equal(writes, 0);
     const result = await a.move("abcdefgh", "e2e4", 0);
     assert.equal(result.confirmed, true);

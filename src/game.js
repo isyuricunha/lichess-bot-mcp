@@ -50,9 +50,17 @@ export function position(full, state, account) {
         : [],
   };
 }
+export class StalePositionError extends Error {
+  constructor(received, current) {
+    super(
+      `Stale position: received expected_ply=${received}, current ply=${current}. Read the latest game state and copy its ply exactly; do not add 1.`,
+    );
+    this.name = "StalePositionError";
+  }
+}
 export function validateMove(pos, move, ply) {
   if (!pos.my_turn || pos.status !== "started")
     throw Error("Not your turn or game is not started");
-  if (pos.ply !== ply) throw Error("Stale position; read game state again");
+  if (pos.ply !== ply) throw new StalePositionError(ply, pos.ply);
   if (!pos.legal_moves.some((m) => m.uci === move)) throw Error("Illegal move");
 }

@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { clockContext } from "./clock.js";
+import { validateMove } from "./game.js";
 
 const names = { p: "P", n: "N", b: "B", r: "R", q: "Q", k: "K" };
 const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -53,10 +54,7 @@ export function present(pos, detail = "compact") {
 }
 
 export function preview(pos, move, ply) {
-  if (!pos.my_turn || pos.status !== "started")
-    throw Error("Not your turn or game is not started");
-  if (pos.ply !== ply) throw Error("Stale position; read game state again");
-  if (!pos.legal_moves.some((m) => m.uci === move)) throw Error("Illegal move");
+  validateMove(pos, move, ply);
   const board = new Chess(pos.fen);
   const played = board.move({
     from: move.slice(0, 2),

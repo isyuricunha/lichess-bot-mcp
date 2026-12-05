@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { position, validateMove } from "../src/game.js";
+import { position, validateMove, StalePositionError } from "../src/game.js";
 const full = {
   id: "abcdefgh",
   variant: { key: "standard" },
@@ -21,6 +21,21 @@ test("initial board and turn, legal move validation", () => {
   validateMove(p, "e2e4", 0);
   assert.throws(() => validateMove(p, "e2e5", 0), /Illegal/);
   assert.throws(() => validateMove(p, "e2e4", 1), /Stale/);
+});
+test("expected ply is the existing half-move count, not the next move", () => {
+  const p = position(full, state("e2e4"), "other");
+  assert.equal(p.ply, 1);
+  validateMove(p, "e7e5", 1);
+  for (const received of [0, 2]) {
+    assert.throws(() => validateMove(p, "e7e5", received), {
+      name: "StalePositionError",
+      message: new RegExp(`received expected_ply=${received}, current ply=1`),
+    });
+  }
+  assert.throws(
+    () => validateMove(position(full, state(), "bot"), "e2e4", 1),
+    StalePositionError,
+  );
 });
 test("opponent turn and replay", () => {
   const p = position(full, state("e2e4"), "bot");

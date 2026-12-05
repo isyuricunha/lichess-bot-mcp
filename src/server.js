@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { Lichess, ApiError } from "./lichess.js";
 import { present, preview } from "./context.js";
+import { StalePositionError } from "./game.js";
 const id = z.string().regex(/^[A-Za-z0-9]{8}$/);
 const username = z.string().regex(/^[A-Za-z0-9_-]{2,30}$/);
 const limit = z.number().int().min(1).max(30).default(10);
@@ -9,7 +10,14 @@ const game = z.object({ game_id: id });
 const detail = z.enum(["compact", "full"]).default("compact");
 const moveSchema = game.extend({
   move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
-  expected_ply: z.number().int().min(0).max(2000),
+  expected_ply: z
+    .number()
+    .int()
+    .min(0)
+    .max(2000)
+    .describe(
+      "Copy ply exactly from the latest game state BEFORE playing. Do not increment it. White's first move: 0; Black's first move: 1.",
+    ),
 });
 const metadataText = z
   .string()
@@ -20,7 +28,7 @@ const metadataText = z
 const count = z.number().int().min(0).max(100000).optional();
 const yes = z.literal(true).describe("Explicitly confirm this action");
 export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
-  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.3.0" });
+  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.3.1" });
   const add = (name, description, schema, fn, readOnly = true) =>
     server.registerTool(
       name,
@@ -45,11 +53,10 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
               {
                 type: "text",
                 text:
-                  e instanceof ApiError
+                  e instanceof ApiError || e instanceof StalePositionError
                     ? e.message
                     : "Operation rejected: " +
                       (e.message === "Illegal move" ||
-                      e.message === "Stale position; read game state again" ||
                       e.message === "Not your turn or game is not started"
                         ? e.message
                         : "invalid state or request"),
@@ -119,7 +126,7 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
   );
   add(
     "make_move",
-    "Submit one chosen legal UCI move at expected ply, then optionally wait for opponent (default 8s). Inspect opponent captures/checks with preview_move for risky moves. Use returned state; call wait_for_turn only if not your turn. Never retry uncertain writes blindly.",
+    "Submit one chosen legal UCI move with expected_ply copied unchanged from the current state (not the next ply), then optionally wait for opponent (default 8s). Inspect opponent captures/checks with preview_move for risky moves. Use returned state; call wait_for_turn only if not your turn. Never retry uncertain writes blindly.",
     moveSchema.extend({
       wait_seconds: z.number().int().min(0).max(15).default(8),
       detail,
@@ -137,7 +144,7 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
   );
   add(
     "preview_move",
-    "Inspect one chosen legal UCI move without submitting it: resulting board, material, geometric threats, and exact immediate opponent captures/checks. Use before committing tactical or risky moves; no best-move suggestions.",
+    "Inspect one chosen legal UCI move without submitting it. Copy expected_ply unchanged from the current state: resulting board, material, geometric threats, and exact immediate opponent captures/checks. Use before committing tactical or risky moves; no best-move suggestions.",
     moveSchema,
     async (a) => preview(await api.state(a.game_id), a.move, a.expected_ply),
   );

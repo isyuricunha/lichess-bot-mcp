@@ -37,8 +37,8 @@ The server speaks JSON-RPC over stdin/stdout; launch from an MCP client rather t
 1. Verify the dedicated BOT profile (also opens the incoming-event stream).
 2. Challenge a consenting opponent or accept a supported challenge. Initial testing is casual only; minimum 10 minutes, recommended 30+20 or longer.
 3. Get active games; read the selected game state.
-4. Choose a legal UCI move using your own reasoning. Preview risky candidates, submit the chosen move with its expected ply, and use the returned state. Wait separately only when needed. Stop at a terminal status.
-5. If a write outcome is uncertain, reconcile with a fresh read. Never blindly repeat a POST.
+4. Choose a legal UCI move using your own reasoning. Preview risky candidates, submit the chosen move with `expected_ply` copied exactly from the current state (0 for White’s first move, 1 for Black’s; never increment), and use the returned state. Wait separately only when needed. Stop at a terminal status.
+5. If a write outcome is uncertain, reconcile with a fresh read. Never blindly repeat a POST. A stale-position error reports both the supplied and current ply; refresh the state before choosing a move again.
 
 See [Hermes configuration](docs/hermes.md) and [operational notes](docs/operations.md).
 
