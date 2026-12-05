@@ -68,7 +68,7 @@ export class Lichess {
         redirect: "error",
         headers: {
           Authorization: "Bearer " + this.#token,
-          "User-Agent": "lichess-bot-mcp/0.1.0",
+          "User-Agent": "lichess-bot-mcp/0.2.0",
           Accept: accept,
         },
         ...(form ? { body: new URLSearchParams(form) } : {}),
@@ -353,7 +353,7 @@ export class Lichess {
     }
     return p;
   }
-  async move(id, move, ply) {
+  async move(id, move, ply, waitSeconds = 0) {
     const p = await this.state(id);
     if (!p.stream_live) throw new ApiError("Game stream disconnected");
     validateMove(p, move, ply);
@@ -372,8 +372,23 @@ export class Lichess {
       Date.now() < deadline
     )
       await sleep(50);
-    if (this.#stream?.pos?.moves[ply] === move)
-      return { confirmed: true, state: await this.state(id) };
+    if (this.#stream?.pos?.moves[ply] === move) {
+      try {
+        return {
+          confirmed: true,
+          state:
+            waitSeconds > 0
+              ? await this.wait(id, waitSeconds)
+              : await this.state(id),
+        };
+      } catch {
+        return {
+          confirmed: true,
+          notice:
+            "Move confirmed, but next state unavailable. Read game state before another move.",
+        };
+      }
+    }
     this.closeGame();
     return {
       confirmed: false,

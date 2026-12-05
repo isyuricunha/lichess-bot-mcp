@@ -148,3 +148,52 @@ test("event stream starts only after verifying BOT identity and closes with clie
   }
   assert.equal(aborted, true);
 });
+
+test("combined move and wait returns opponent reply with only one POST", async () => {
+  let c;
+  let posts = 0;
+  const full = {
+    type: "gameFull",
+    id: "abcdefgh",
+    variant: { key: "standard" },
+    initialFen: "startpos",
+    white: { id: "bot" },
+    black: { id: "other" },
+    state: { moves: "", status: "started", wtime: 900000, btime: 900000 },
+  };
+  const emit = (x) =>
+    c.enqueue(new TextEncoder().encode(JSON.stringify(x) + "\n"));
+  const a = new Lichess("fake", async (url, opts) => {
+    if (url.endsWith("/api/account")) return json({ id: "bot", title: "BOT" });
+    if (url.includes("/stream/"))
+      return new Response(
+        new ReadableStream({
+          start(ctrl) {
+            c = ctrl;
+            emit(full);
+            opts.signal.addEventListener("abort", () => c.close());
+          },
+        }),
+      );
+    if (url.endsWith("/move/e2e4")) {
+      posts++;
+      emit({ type: "gameState", moves: "e2e4", status: "started" });
+      setTimeout(
+        () =>
+          emit({ type: "gameState", moves: "e2e4 e7e5", status: "started" }),
+        100,
+      );
+      return json({ ok: true });
+    }
+    throw Error("unexpected");
+  });
+  try {
+    const r = await a.move("abcdefgh", "e2e4", 0, 2);
+    assert.equal(r.confirmed, true);
+    assert.equal(r.state.ply, 2);
+    assert.equal(r.state.my_turn, true);
+    assert.equal(posts, 1);
+  } finally {
+    a.close();
+  }
+});

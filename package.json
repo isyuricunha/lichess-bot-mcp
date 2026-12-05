@@ -1,6 +1,6 @@
 {
   "name": "lichess-bot-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Minimal Lichess Bot API MCP server for chess agents",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/server.js && node --check src/lichess.js && node --check src/game.js",
+    "check": "node --check src/index.js && node --check src/server.js && node --check src/lichess.js && node --check src/game.js && node --check src/context.js",
     "verify": "npm run check && npm run format:check && npm test",
     "format": "prettier --write src test package.json README.md CHANGELOG.md docs .github",
     "format:check": "prettier --check src test package.json README.md CHANGELOG.md docs .github"

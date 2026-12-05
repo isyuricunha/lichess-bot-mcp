@@ -42,7 +42,7 @@ test(
         }) + "\n",
       );
       const list = await call("tools/list");
-      assert.equal(list.result.tools.length, 12);
+      assert.equal(list.result.tools.length, 13);
       const res = await call("tools/call", {
         name: "get_profile",
         arguments: {},

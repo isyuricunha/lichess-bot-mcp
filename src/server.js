@@ -1,13 +1,19 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { Lichess, ApiError } from "./lichess.js";
+import { present, preview } from "./context.js";
 const id = z.string().regex(/^[A-Za-z0-9]{8}$/);
 const username = z.string().regex(/^[A-Za-z0-9_-]{2,30}$/);
 const limit = z.number().int().min(1).max(30).default(10);
 const game = z.object({ game_id: id });
+const detail = z.enum(["compact", "full"]).default("compact");
+const moveSchema = game.extend({
+  move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
+  expected_ply: z.number().int().min(0).max(2000),
+});
 const yes = z.literal(true).describe("Explicitly confirm this action");
 export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
-  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "lichess-bot-mcp", version: "0.2.0" });
   const add = (name, description, schema, fn, readOnly = true) =>
     server.registerTool(
       name,
@@ -66,11 +72,11 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
   );
   add(
     "create_challenge",
-    "Challenge a named opponent. Casual standard chess only; do not send unsolicited repeated challenges.",
+    "Challenge a named opponent. Casual standard chess only; prefer 30+20 to allow reasoning time. Do not send unsolicited repeated challenges.",
     z.object({
       username,
-      minutes: z.number().int().min(10).max(180).default(15),
-      increment: z.number().int().min(0).max(60).default(10),
+      minutes: z.number().int().min(10).max(180).default(30),
+      increment: z.number().int().min(0).max(60).default(20),
       rated: z.literal(false).default(false),
       color: z.enum(["white", "black", "random"]).default("random"),
       confirm: yes,
@@ -100,25 +106,42 @@ export function createServer(api = new Lichess(process.env.LICHESS_TOKEN)) {
   );
   add(
     "get_game_state",
-    "Get FEN, board, legal UCI/SAN moves, ply and clock snapshot. No engine suggestions.",
-    game,
-    (a) => api.state(a.game_id),
+    "Get current FEN, pieces by square, material, attacked own pieces, legal UCI/SAN moves, ply and clock snapshot. Compact omits full move history and ASCII; full includes them. Attacks are geometric, not necessarily legal captures.",
+    game.extend({ detail }),
+    async (a) => present(await api.state(a.game_id), a.detail),
   );
   add(
     "make_move",
-    "Submit one legal UCI move at the expected ply. Reconcile uncertain outcomes before retrying.",
-    game.extend({
-      move: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/),
-      expected_ply: z.number().int().min(0).max(2000),
+    "Submit one chosen legal UCI move at expected ply, then optionally wait for opponent (default 8s). Inspect opponent captures/checks with preview_move for risky moves. Use returned state; call wait_for_turn only if not your turn. Never retry uncertain writes blindly.",
+    moveSchema.extend({
+      wait_seconds: z.number().int().min(0).max(15).default(8),
+      detail,
     }),
-    (a) => api.move(a.game_id, a.move, a.expected_ply),
+    async (a) => {
+      const r = await api.move(
+        a.game_id,
+        a.move,
+        a.expected_ply,
+        a.wait_seconds,
+      );
+      return r.state ? { ...r, state: present(r.state, a.detail) } : r;
+    },
     false,
+  );
+  add(
+    "preview_move",
+    "Inspect one chosen legal UCI move without submitting it: resulting board, material, geometric threats, and exact immediate opponent captures/checks. Use before committing tactical or risky moves; no best-move suggestions.",
+    moveSchema,
+    async (a) => preview(await api.state(a.game_id), a.move, a.expected_ply),
   );
   add(
     "wait_for_turn",
     "Wait for own turn or game termination, bounded by seconds plus connection time.",
-    game.extend({ seconds: z.number().int().min(1).max(15).default(10) }),
-    (a) => api.wait(a.game_id, a.seconds),
+    game.extend({
+      seconds: z.number().int().min(1).max(15).default(10),
+      detail,
+    }),
+    async (a) => present(await api.wait(a.game_id, a.seconds), a.detail),
   );
   add(
     "resign_game",

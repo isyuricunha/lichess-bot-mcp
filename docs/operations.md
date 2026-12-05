@@ -7,3 +7,5 @@
 - Standard chess from startpos only. Casual challenges initially; no automatic accepts, no engine, no matchmaking, no tournaments. One active game supported operationally. The service cannot think or play without its MCP client. Clock values are snapshots, not locally extrapolated live clocks.
 - No database; Lichess is authoritative. A crash or client restart loses local stream state, not remote game history. Discover active games and reopen the game stream. No shared coordination across processes.
 - Manual live validation remains required: verify bot identity, create/accept a casual game, play legal moves, observe opponent reply and terminal result, test reconnect. Do not enable rated play until validated and explicitly approved.
+
+- v0.2.0: compact/full views, single-candidate read-only preview and optional wait after confirmed move. Attack maps are geometric, material is not an evaluation; no search or engine. Prefer 30+20.

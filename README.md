@@ -1,6 +1,6 @@
 # Lichess Bot MCP
 
-A focused, local stdio MCP server for playing standard chess through the official Lichess Bot API. No chess engine, analysis, opening database, browser automation or automatic decision maker. The client chooses every move.
+A focused, local stdio MCP server for playing standard chess through the official Lichess Bot API. No chess engine, position scoring, opening database, browser automation or automatic decision maker. The client chooses every move.
 
 ## Requirements
 
@@ -24,8 +24,9 @@ The server speaks JSON-RPC over stdin/stdout; launch from an MCP client rather t
 | create_challenge                     | Casual standard challenge                          |
 | accept_challenge / decline_challenge | Handle challenges explicitly                       |
 | get_active_games                     | Discover games                                     |
-| get_game_state                       | FEN, ASCII board, clock snapshot, legal moves, ply |
-| make_move                            | Validate and submit a UCI move at expected ply     |
+| get_game_state                       | FEN, piece locations, threats, clocks, legal moves |
+| make_move                            | Validate, submit and optionally wait               |
+| preview_move                         | Inspect one candidate and immediate legal replies  |
 | wait_for_turn                        | Bounded wait                                       |
 | resign_game                          | Explicit resignation                               |
 | get_game_history                     | Recent results                                     |
@@ -33,9 +34,9 @@ The server speaks JSON-RPC over stdin/stdout; launch from an MCP client rather t
 ## Play workflow
 
 1. Verify the dedicated BOT profile (also opens the incoming-event stream).
-2. Challenge a consenting opponent or accept a supported challenge. Initial testing is casual only; minimum 10 minutes, recommended 15+10 or longer.
+2. Challenge a consenting opponent or accept a supported challenge. Initial testing is casual only; minimum 10 minutes, recommended 30+20 or longer.
 3. Get active games; read the selected game state.
-4. Choose a legal UCI move using your own reasoning and send its expected ply. Wait for the opponent and repeat. Stop at a terminal status.
+4. Choose a legal UCI move using your own reasoning. Preview risky candidates, submit the chosen move with its expected ply, and use the returned state. Wait separately only when needed. Stop at a terminal status.
 5. If a write outcome is uncertain, reconcile with a fresh read. Never blindly repeat a POST.
 
 See [Hermes configuration](docs/hermes.md) and [operational notes](docs/operations.md).
@@ -51,3 +52,13 @@ See [Hermes configuration](docs/hermes.md) and [operational notes](docs/operatio
 - [Fair play](https://lichess.org/page/fair-play)
 - [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 - [chess.js](https://github.com/jhlywa/chess.js)
+
+## Chess context (0.2.0)
+
+State tools return compact context by default: FEN, last four UCI moves, piece locations (e.g. Qd2), material balance from your perspective, geometric attackers/defenders of your pieces, legal moves, ply and clock snapshot. Pass `detail: "full"` for ASCII and complete history. Piece values are conventional material counts, not position evaluation.
+
+Use `preview_move` for a **single candidate** before committing a risky move. It reports exact immediate legal opponent captures/checks and geometric attacks after that move, without posting, ranking, engine evaluation or suggesting alternatives. Pinned attackers can appear in geometric maps; use legal replies for actual captures. Never submit a move without checking the current legal list and expected ply. Reassess material and threats before resigning; material alone is not a reason to resign.
+
+`make_move` now waits up to 8 seconds for the opponent after confirmation (set `wait_seconds: 0` for original behavior). If returned state is already your turn, no separate wait call is needed. A confirmed move remains confirmed even if the following state read fails. Default challenge is 30+20; explicit shorter permitted time controls remain unchanged.
+
+Regression fixture: public game https://lichess.org/XORTzX6T — Rxh3 opened Qg5xd2. Preview detects the exact legal capture, with no engine.
